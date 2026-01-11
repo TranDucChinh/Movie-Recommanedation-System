@@ -1,0 +1,7 @@
+pymongo
+pyspark==3.5.0
+pandas
+jupyter
+numpy
+kafka-python
+tqdm

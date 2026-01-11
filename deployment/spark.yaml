@@ -1,0 +1,78 @@
+services:
+  spark-master-1:
+    image: spark:3.5.0-python3
+    container_name: spark-master-1
+    ports:
+      - "8085:8080"
+      # - "7077:7077"
+    environment:
+      - SPARK_MASTER_OPTS=-Dspark.deploy.recoveryMode=ZOOKEEPER -Dspark.deploy.zookeeper.url=zookeeper:2181 -Dspark.deploy.zookeeper.dir=/spark
+    networks:
+      - net
+    depends_on:
+      - zookeeper
+    command: >
+      bash -c "cd /opt/spark/sbin/ && bash start-master.sh && tail -f /dev/null"
+
+  spark-master-2:
+    image: spark:3.5.0-python3
+    container_name: spark-master-2
+    ports:
+      - "8086:8080"
+      # - "7077:7077"
+    environment:
+      - SPARK_MASTER_OPTS=-Dspark.deploy.recoveryMode=ZOOKEEPER -Dspark.deploy.zookeeper.url=zookeeper:2181 -Dspark.deploy.zookeeper.dir=/spark
+    networks:
+      - net
+    depends_on:
+      - zookeeper
+    command: >
+      bash -c "cd /opt/spark/sbin/ && bash start-master.sh && tail -f /dev/null"
+      
+  spark-worker-1:
+    image: spark:3.5.0-python3
+    container_name: spark-worker-1
+    depends_on:
+      - spark-master-1
+      - spark-master-2
+    env_file:
+      - ./spark.env
+    networks:
+      - net
+    command: >
+      bash -c "cd /opt/spark/sbin/ && bash start-worker.sh $$SPARK_MASTER -c $$CORE_PER_SPARK_WORKER -m $$MEM_PER_SPARK_WORKER && tail -f /dev/null"
+  
+  spark-worker-2:
+    image: spark:3.5.0-python3
+    container_name: spark-worker-2
+    depends_on:
+      - spark-master-1
+      - spark-master-2
+    env_file:
+      - ./spark.env
+    networks:
+      - net
+    command: >
+      bash -c "cd /opt/spark/sbin/ && bash start-worker.sh $$SPARK_MASTER -c $$CORE_PER_SPARK_WORKER -m $$MEM_PER_SPARK_WORKER && tail -f /dev/null"
+    
+
+  spark-client:
+    image: spark:3.5.0-jupyter-client
+    build: ../spark_client/
+    container_name: spark-client
+    depends_on:
+      - spark-master-1
+      - spark-master-2
+      - spark-worker-1
+      - spark-worker-2
+    ports:
+      - "8888:8888"
+    env_file:
+      - ./spark.env
+    volumes:
+      - ../spark_client:/app
+      - ../data/spark-client:/app/data
+    networks:
+      - net
+    command: >
+      bash run.sh
